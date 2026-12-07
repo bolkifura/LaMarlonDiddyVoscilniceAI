@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vesel božič!</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1030; font-family: "Trebuchet MS", sans-serif; }
+  canvas { display: block; }
+  #title {
+    position: fixed; top: 4vh; left: 0; right: 0; text-align: center; pointer-events: none;
+    color: #fff; font-size: clamp(2rem, 7vw, 4.5rem); font-weight: 900; letter-spacing: 2px;
+    text-shadow: 0 0 20px #ff4d6d, 0 0 40px #ffd166;
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  #sub {
+    position: fixed; top: calc(4vh + clamp(3rem, 9vw, 6rem)); left: 0; right: 0; text-align: center;
+    pointer-events: none; color: #cfe8ff; font-size: clamp(.9rem, 2.4vw, 1.3rem);
+  }
+  #hint {
+    position: fixed; bottom: 3vh; left: 0; right: 0; text-align: center; pointer-events: none;
+    color: #ffd166; font-size: clamp(.85rem, 2.2vw, 1.1rem);
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1) rotate(-1deg); } 50% { transform: scale(1.06) rotate(1deg); } }
+</style>
+</head>
+<body>
+<div id="title">Vesel božič! 🎄</div>
+<div id="sub">Želim ti smrekasto zabaven konec leta!</div>
+<div id="hint">Povleci za vrtenje · klikni lika ali smreko za presenečenje</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1030);
+scene.fog = new THREE.Fog(0x0b1030, 12, 30);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 4, 11);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 2.6, 0);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 6;
+controls.maxDistance = 16;
+controls.maxPolarAngle = Math.PI / 2.05;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.8;
+
+// Luči
+scene.add(new THREE.HemisphereLight(0x9bb7ff, 0x223344, 0.8));
+const moon = new THREE.DirectionalLight(0xffffff, 1.0);
+moon.position.set(5, 10, 6);
+scene.add(moon);
+
+// Tla
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(14, 64),
+  new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// Zvezde v ozadju
+{
+  const g = new THREE.BufferGeometry();
+  const p = [];
+  for (let i = 0; i < 400; i++) {
+    const r = 40, th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.45;
+    p.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) + 2, r * Math.sin(ph) * Math.sin(th));
+  }
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, fog: false })));
+}
+
+// ---------- SMREKA ----------
+const tree = new THREE.Group();
+scene.add(tree);
+
+const trunk = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.35, 0.45, 1, 12),
+  new THREE.MeshStandardMaterial({ color: 0x6b4226 })
+);
+trunk.position.y = 0.5;
+tree.add(trunk);
+
+const layers = [
+  { y: 1.0, h: 2.2, r: 2.0 },
+  { y: 2.4, h: 2.0, r: 1.6 },
+  { y: 3.7, h: 1.8, r: 1.2 },
+  { y: 4.9, h: 1.5, r: 0.8 },
+];
+const greenMat = new THREE.MeshStandardMaterial({ color: 0x1f8a4c, flatShading: true });
+layers.forEach(l => {
+  const c = new THREE.Mesh(new THREE.ConeGeometry(l.r, l.h, 9), greenMat);
+  c.position.y = l.y + l.h / 2;
+  tree.add(c);
+});
+
+// Zvezda na vrhu
+const star = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.35),
+  new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb300, emissiveIntensity: 1.5 })
+);
+star.position.y = 6.6;
+star.scale.set(1, 1.3, 0.5);
+tree.add(star);
+const starLight = new THREE.PointLight(0xffd166, 2, 8);
+starLight.position.copy(star.position);
+tree.add(starLight);
+
+// Točka na površini stožca
+function conePoint(l) {
+  const t = Math.random();               // 0 = dno, 1 = vrh
+  const rad = l.r * (1 - t) * 0.98;
+  const a = Math.random() * Math.PI * 2;
+  return new THREE.Vector3(Math.cos(a) * rad, l.y + t * l.h * 0.9, Math.sin(a) * rad);
+}
+
+// Lučke
+const bulbColors = [0xff3b3b, 0xffd166, 0x4dd2ff, 0xff7ad9, 0x7dff7a];
+const bulbs = [];
+layers.forEach((l, li) => {
+  const n = 14 + li * -2 + 6;
+  for (let i = 0; i < n; i++) {
+    const col = bulbColors[(i + li) % bulbColors.length];
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 10, 10),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1 })
+    );
+    m.position.copy(conePoint(l));
+    m.userData.phase = Math.random() * Math.PI * 2;
+    tree.add(m);
+    bulbs.push(m);
+  }
+});
+
+// Bunke
+layers.forEach((l, li) => {
+  for (let i = 0; i < 5; i++) {
+    const col = bulbColors[(i * 2 + li) % bulbColors.length];
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 16, 16),
+      new THREE.MeshStandardMaterial({ color: col, metalness: 0.7, roughness: 0.25 })
+    );
+    m.position.copy(conePoint(l));
+    tree.add(m);
+  }
+});
+
+// ---------- LIKI ----------
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, ...o });
+const eye = (parent, x, y, z, s = 0.12) => {
+  const w = new THREE.Mesh(new THREE.SphereGeometry(s, 16, 16), mat(0xffffff));
+  w.position.set(x, y, z);
+  const p = new THREE.Mesh(new THREE.SphereGeometry(s * 0.45, 12, 12), mat(0x000000));
+  p.position.set(0, 0, s * 0.75);
+  w.add(p);
+  parent.add(w);
+  return w;
+};
+
+// 1) Pojoči božični WC
+function makeToilet() {
+  const g = new THREE.Group();
+  const white = mat(0xffffff, { roughness: 0.3 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.4, 20), white);
+  base.position.y = 0.2; g.add(base);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.35, 0.5, 24), white);
+  bowl.position.y = 0.65; g.add(bowl);
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.02, 24), mat(0x4dd2ff));
+  water.position.y = 0.9; g.add(water);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.3), white);
+  tank.position.set(0, 1.2, -0.45); g.add(tank);
+  eye(g, -0.2, 1.3, -0.28, 0.14);
+  eye(g, 0.2, 1.3, -0.28, 0.14);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), mat(0x330000));
+  mouth.scale.set(1.3, 0.8, 0.3);
+  mouth.position.set(0, 1.0, -0.29); g.add(mouth);
+  g.userData.mouth = mouth;
+  // kapa
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 16), mat(0xd62828));
+  hat.position.set(0, 1.95, -0.45); hat.rotation.z = 0.25; g.add(hat);
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.09, 10, 24), mat(0xffffff));
+  brim.rotation.x = Math.PI / 2; brim.position.set(0, 1.68, -0.45); g.add(brim);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mat(0xffffff));
+  pom.position.set(0.17, 2.32, -0.45); g.add(pom);
+  g.position.set(-3.4, 0, 2.2);
+  g.rotation.y = 0.6;
+  return g;
+}
+
+// 2) Presenečen snežak
+function makeSnowman() {
+  const g = new THREE.Group();
+  const snow = mat(0xffffff, { roughness: 0.9 });
+  [[0.8, 0.8], [0.58, 1.9], [0.42, 2.8]].forEach(([r, y]) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), snow);
+    s.position.y = y; g.add(s);
+  });
+  eye(g, -0.15, 2.9, 0.34, 0.1);
+  eye(g, 0.15, 2.9, 0.34, 0.1);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.45, 12), mat(0xff8c1a));
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, 2.78, 0.5); g.add(nose);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), mat(0x220000));
+  mouth.scale.set(1, 1.4, 0.4); mouth.position.set(0, 2.55, 0.4); g.add(mouth);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.09, 10, 24), mat(0xd62828));
+  scarf.rotation.x = Math.PI / 2; scarf.position.y = 2.4; g.add(scarf);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.4, 16), mat(0x111111));
+  hat.position.y = 3.35; g.add(hat);
+  const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 20), mat(0x111111));
+  hb.position.y = 3.15; g.add(hb);
+  [-1, 1].forEach(sd => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), mat(0x5a3a1a));
+    arm.position.set(sd * 0.8, 2.1, 0); arm.rotation.z = sd * 1.1; g.add(arm);
+  });
+  g.position.set(3.6, 0, 1.6);
+  g.rotation.y = -0.5;
+  return g;
+}
+
+// 3) Palček z zvončkom namesto glave
+function makeElf() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 16), mat(0x2a9d4a));
+  body.position.y = 0.65; g.add(body);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.06, 8, 20), mat(0x222222));
+  belt.rotation.x = Math.PI / 2; belt.position.y = 0.55; g.add(belt);
+  const bell = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.85),
+    mat(0xffc400, { metalness: 0.8, roughness: 0.25 })
+  );
+  bell.position.y = 1.7; g.add(bell);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 10, 24), mat(0xffc400, { metalness: 0.8, roughness: 0.25 }));
+  rim.rotation.x = Math.PI / 2; rim.position.y = 1.35; g.add(rim);
+  const clap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), mat(0x333333));
+  clap.position.y = 1.28; g.add(clap);
+  eye(g, -0.18, 1.8, 0.45, 0.1);
+  eye(g, 0.18, 1.8, 0.45, 0.1);
+  const topper = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), mat(0xd62828));
+  topper.position.y = 2.27; g.add(topper);
+  [-1, 1].forEach(sd => {
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), mat(0xd62828));
+    f.position.set(sd * 0.22, 0.08, 0.2); g.add(f);
+  });
+  g.position.set(0.6, 0, 4.2);
+  return g;
+}
+
+const toilet = makeToilet();
+const snowman = makeSnowman();
+const elf = makeElf();
+scene.add(toilet, snowman, elf);
+const chars = [toilet, snowman, elf];
+chars.forEach((c, i) => { c.userData.base = c.position.y; c.userData.phase = i * 1.7; c.userData.jump = 0; });
+
+// ---------- SNEG ----------
+const SN = 1800;
+const snowPos = new Float32Array(SN * 3);
+const snowSpd = new Float32Array(SN);
+for (let i = 0; i < SN; i++) {
+  snowPos[i * 3] = (Math.random() - 0.5) * 30;
+  snowPos[i * 3 + 1] = Math.random() * 14;
+  snowPos[i * 3 + 2] = (Math.random() - 0.5) * 30;
+  snowSpd[i] = 0.4 + Math.random() * 0.9;
+}
+const snowGeo = new THREE.BufferGeometry();
+snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9 })));
+
+// ---------- KONFETI ----------
+const confetti = [];
+function burst(origin) {
+  const n = 120;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+  const vel = [];
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    pos.set([origin.x, origin.y, origin.z], i * 3);
+    c.setHSL(Math.random(), 1, 0.6);
+    col.set([c.r, c.g, c.b], i * 3);
+    vel.push(new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 7 + 2, (Math.random() - 0.5) * 6));
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true }));
+  scene.add(pts);
+  confetti.push({ pts, vel, life: 2.5 });
+}
+
+// ---------- KLIKI ----------
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  for (const c of chars) {
+    if (ray.intersectObject(c, true).length) {
+      c.userData.jump = 1;
+      const p = new THREE.Vector3(); c.getWorldPosition(p); p.y += 2;
+      burst(p);
+      return;
+    }
+  }
+  if (ray.intersectObject(tree, true).length) {
+    burst(new THREE.Vector3(0, 7, 0));
+    starLight.intensity = 8;
+  }
+});
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- ANIMACIJA ----------
+const clock = new THREE.Clock();
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  bulbs.forEach(b => { b.material.emissiveIntensity = 0.3 + 1.2 * (0.5 + 0.5 * Math.sin(t * 3 + b.userData.phase)); });
+  star.rotation.y = t * 1.5;
+  star.scale.setScalar(1 + 0.08 * Math.sin(t * 4));
+  starLight.intensity += (2 - starLight.intensity) * 0.05;
+
+  chars.forEach(c => {
+    const u = c.userData;
+    let y = u.base + Math.abs(Math.sin(t * 2 + u.phase)) * 0.12;
+    if (u.jump > 0) {
+      u.jump -= dt * 1.2;
+      y += Math.sin(Math.max(u.jump, 0) * Math.PI) * 1.8;
+      c.rotation.y += dt * 12;
+    }
+    c.position.y = y;
+  });
+  // WC "poje"
+  toilet.userData.mouth.scale.y = 0.5 + 0.7 * Math.abs(Math.sin(t * 5));
+
+  for (let i = 0; i < SN; i++) {
+    snowPos[i * 3 + 1] -= snowSpd[i] * dt;
+    snowPos[i * 3] += Math.sin(t + i) * dt * 0.1;
+    if (snowPos[i * 3 + 1] < 0) snowPos[i * 3 + 1] = 14;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+
+  for (let k = confetti.length - 1; k >= 0; k--) {
+    const f = confetti[k];
+    f.life -= dt;
+    const p = f.pts.geometry.attributes.position;
+    for (let i = 0; i < f.vel.length; i++) {
+      f.vel[i].y -= 9 * dt;
+      p.setXYZ(i, p.getX(i) + f.vel[i].x * dt, Math.max(0.05, p.getY(i) + f.vel[i].y * dt), p.getZ(i) + f.vel[i].z * dt);
+    }
+    p.needsUpdate = true;
+    f.pts.material.opacity = Math.min(1, f.life);
+    if (f.life <= 0) { scene.remove(f.pts); f.pts.geometry.dispose(); f.pts.material.dispose(); confetti.splice(k, 1); }
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
